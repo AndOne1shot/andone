@@ -25,21 +25,34 @@ final todoListProvider = StreamProvider<List<TodoModel>>((ref) {
 final homeTabViewModelProvider = Provider((ref) => HomeTabViewModel());
 
 class HomeTabViewModel {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  /// [clock]을 주입하면 테스트에서 현재 시각을 고정할 수 있다. 기본값은 실제 시각.
+  HomeTabViewModel({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+
+  // Firebase 초기화 없이 순수 로직 테스트가 가능하도록 lazy 초기화
+  late final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   // ── 비즈니스 로직 ──────────────────────────────────
 
   // 매일 반복 todo: 저장된 시간을 오늘 날짜 기준으로 교체
   DateTime effectiveTime(DateTime stored) {
-    final now = DateTime.now();
+    final now = _clock();
     return DateTime(now.year, now.month, now.day, stored.hour, stored.minute);
   }
 
   // 매주 반복 todo의 다음(또는 현재 진행 중인) 발생 시각 반환
   ({DateTime start, DateTime end}) weeklyEffectiveTimes(TodoModel todo) {
-    final now = DateTime.now();
+    final now = _clock();
     final storedStart = todo.startTime;
     final storedEnd = todo.endTime;
+
+    // 방어 코드: 요일이 비어 있는 잘못된 데이터가 와도 크래시하지 않고
+    // 저장된 시각을 그대로 사용 (목록 표시/수정/삭제는 가능하게 유지)
+    if (todo.repeatDays.isEmpty) {
+      return (start: storedStart, end: storedEnd);
+    }
+
     final sortedDays = ([...todo.repeatDays])..sort();
     final todayWeekday = now.weekday;
 
@@ -98,7 +111,7 @@ class HomeTabViewModel {
   // 오늘 화면에 표시할 todo 여부 판단
   bool shouldShowTodo(TodoModel todo) {
     if (todo.repeat != 0) return true;
-    final now = DateTime.now();
+    final now = _clock();
     final todayDate = DateTime(now.year, now.month, now.day);
     final startDate = DateTime(
       todo.startTime.year,
@@ -111,7 +124,7 @@ class HomeTabViewModel {
   // 반복 todo 오늘 완료 여부 판단
   bool isCompletedToday(TodoModel todo) {
     if (todo.repeat == 0) return todo.isCompleted;
-    final now = DateTime.now();
+    final now = _clock();
     final todayStr =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     return todo.lastCompletedDate == todayStr;
@@ -130,7 +143,7 @@ class HomeTabViewModel {
 
   // ── 골드/기분 보상 ──────────────────────────────────
 
-  int _goldReward(int difficulty) {
+  int goldReward(int difficulty) {
     switch (difficulty) {
       case 1:
         return 10;
@@ -147,7 +160,7 @@ class HomeTabViewModel {
     }
   }
 
-  int _moodReward(int difficulty) {
+  int moodReward(int difficulty) {
     switch (difficulty) {
       case 1:
         return 5;
@@ -209,8 +222,8 @@ class HomeTabViewModel {
     final currentGold = (userData['gold'] ?? 0) as int;
     final totalCompleted = (userData['totalCompleted'] ?? 0) as int;
 
-    final newMood = (currentMood + _moodReward(difficulty)).clamp(0, maxMood);
-    final newGold = currentGold + _goldReward(difficulty);
+    final newMood = (currentMood + moodReward(difficulty)).clamp(0, maxMood);
+    final newGold = currentGold + goldReward(difficulty);
 
     await _db.collection('users').doc(uid).update({
       'mood': newMood,

@@ -181,6 +181,12 @@ class _TodoCreatePageViewState extends ConsumerState<TodoCreatePageView> {
               );
               return;
             }
+            if (_repeat == RepeatType.weekly && _repeatDays.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('반복할 요일을 선택해주세요')),
+              );
+              return;
+            }
             if (_endDateTime.isBefore(_startDateTime)) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('종료 시간이 시작 시간보다 빠를 수 없습니다.')),
