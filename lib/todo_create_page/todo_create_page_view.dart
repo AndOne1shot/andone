@@ -8,6 +8,7 @@ import 'package:andone/common/quest_section_card.dart';
 import 'package:andone/common/quest_text_field.dart';
 import 'package:andone/common/quest_header.dart';
 import 'package:andone/common/discard_dialog.dart';
+import 'package:andone/common/todo_validation.dart';
 
 class TodoCreatePageView extends ConsumerStatefulWidget {
   const TodoCreatePageView({super.key});
@@ -184,6 +185,12 @@ class _TodoCreatePageViewState extends ConsumerState<TodoCreatePageView> {
             if (_repeat == RepeatType.weekly && _repeatDays.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('반복할 요일을 선택해주세요')),
+              );
+              return;
+            }
+            if (_repeat == RepeatType.none && isBeforeToday(_startDateTime)) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('오늘보다 이전 날짜로는 만들 수 없어요')),
               );
               return;
             }
