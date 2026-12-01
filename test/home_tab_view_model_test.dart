@@ -161,7 +161,7 @@ void main() {
     //  - UI(ScheduleSelector)가 시작/종료를 같은 날짜로만 저장해 재현 경로 없음
     //  → 기간 todo 기능이 추가되면 그때 재검토
 
-    test('BUG-08 repeatDays 가 비어있는 매주 todo 도 예외 없이 처리돼야 함', () {
+    test('BUG-001 repeatDays 가 비어있는 매주 todo 도 예외 없이 처리돼야 함', () {
       final vm = vmAt(DateTime(2024, 1, 2, 12, 0));
       expect(
         () => vm.weeklyEffectiveTimes(todo(repeat: 2, repeatDays: [])),
