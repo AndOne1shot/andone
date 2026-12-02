@@ -5,6 +5,7 @@ import 'package:andone/equipment_page/equipment_page_view_model.dart';
 import 'package:andone/main_page/home_tab_view_model.dart';
 import 'package:andone/todo_create_page/todo_create_page_view.dart';
 import 'package:andone/common/repeat_selector.dart';
+import 'package:andone/common/todo_validation.dart';
 import 'package:andone/todo_detail_page/todo_detail_page_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -107,16 +108,6 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
 
     return Scaffold(
       backgroundColor: const Color(0xFF1A1A1A),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.blue,
-        child: const Icon(Icons.add),
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const TodoCreatePageView()),
-          );
-        },
-      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -275,26 +266,48 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 24),
-                    const Text(
-                      "오늘의 퀘스트 (To-do)",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
+                    // 제목 + 추가 버튼 (FAB가 마지막 카드를 가리던 BUG-004 해결)
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            "오늘의 퀘스트 (To-do)",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _PixelButton(
+                          icon: Icons.add,
+                          label: '추가',
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const TodoCreatePageView(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     Expanded(
                       child: todoAsync.when(
                         data: (todos) {
-                          final filtered = todos
-                              .where(viewModel.shouldShowTodo)
-                              .toList()
-                            ..sort(
-                              (a, b) => viewModel
-                                  .resolveStart(a)
-                                  .compareTo(viewModel.resolveStart(b)),
-                            );
+                          final filtered =
+                              todos.where(viewModel.shouldShowTodo).toList()
+                                ..sort(
+                                  (a, b) => viewModel
+                                      .resolveStart(a)
+                                      .compareTo(viewModel.resolveStart(b)),
+                                );
                           if (filtered.isEmpty) {
                             return const Center(child: Text("오늘의 퀘스트가 없습니다!"));
                           }
@@ -302,7 +315,9 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                             itemCount: filtered.length,
                             itemBuilder: (context, index) {
                               final todo = filtered[index];
-                              final completed = viewModel.isCompletedToday(todo);
+                              final completed = viewModel.isCompletedToday(
+                                todo,
+                              );
                               return Card(
                                 elevation: 0,
                                 color: Colors.grey[100],
@@ -319,15 +334,19 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                                   },
                                   title: Row(
                                     children: [
-                                      Text(
-                                        todo.title,
-                                        style: TextStyle(
-                                          decoration: completed
-                                              ? TextDecoration.lineThrough
-                                              : TextDecoration.none,
-                                          color: completed
-                                              ? Colors.grey
-                                              : Colors.black,
+                                      Flexible(
+                                        child: Text(
+                                          todo.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            decoration: completed
+                                                ? TextDecoration.lineThrough
+                                                : TextDecoration.none,
+                                            color: completed
+                                                ? Colors.grey
+                                                : Colors.black,
+                                          ),
                                         ),
                                       ),
                                       if (todo.repeat != 0) ...[
@@ -381,10 +400,8 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                                         () {
                                           if (todo.repeat ==
                                               RepeatType.weekly.index) {
-                                            final times =
-                                                viewModel.weeklyEffectiveTimes(
-                                              todo,
-                                            );
+                                            final times = viewModel
+                                                .weeklyEffectiveTimes(todo);
                                             return _getRemainingTime(
                                               times.start,
                                               times.end,
@@ -420,11 +437,24 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                                         onPressed: completed
                                             ? null
                                             : () async {
-                                                final confirm =
-                                                    await showDialog<bool>(
+                                                if (!isActiveToday(
+                                                  todo.repeat,
+                                                  todo.repeatDays,
+                                                )) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                        '오늘은 이 퀘스트의 활성 요일이 아니에요',
+                                                      ),
+                                                    ),
+                                                  );
+                                                  return;
+                                                }
+                                                final confirm = await showDialog<bool>(
                                                   context: context,
-                                                  builder: (context) =>
-                                                      AlertDialog(
+                                                  builder: (context) => AlertDialog(
                                                     title: const Text('퀘스트 완료'),
                                                     content: const Text(
                                                       '완료하면 다시 취소할 수 없어요.\n정말 완료할까요?',
@@ -433,17 +463,17 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                                                       TextButton(
                                                         onPressed: () =>
                                                             Navigator.pop(
-                                                          context,
-                                                          false,
-                                                        ),
+                                                              context,
+                                                              false,
+                                                            ),
                                                         child: const Text('취소'),
                                                       ),
                                                       TextButton(
                                                         onPressed: () =>
                                                             Navigator.pop(
-                                                          context,
-                                                          true,
-                                                        ),
+                                                              context,
+                                                              true,
+                                                            ),
                                                         child: const Text(
                                                           '완료',
                                                           style: TextStyle(
@@ -482,6 +512,67 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 납작한 파란 버튼 (테두리·그림자·입체감 없음).
+/// 누르는 동안에는 배경이 살짝 어두워진다.
+class _PixelButton extends StatefulWidget {
+  const _PixelButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<_PixelButton> createState() => _PixelButtonState();
+}
+
+class _PixelButtonState extends State<_PixelButton> {
+  static const _fill = Color(0xFF2196F3);
+  static const _fillPressed = Color(0xFF1976D2);
+
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onPressed,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: _pressed ? _fillPressed : _fill,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.icon, size: 18, color: Colors.white),
+              const SizedBox(width: 4),
+              Text(
+                widget.label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
