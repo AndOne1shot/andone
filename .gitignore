@@ -83,10 +83,8 @@ key.properties
 
 # Claude Code
 .claude/
+.mcp.json
 CLAUDE.md
 agents.md
 worklog.md
 spec.md
-
-# Assets
-assets/image/

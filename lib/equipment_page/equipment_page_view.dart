@@ -115,7 +115,7 @@ class _ShopTabState extends ConsumerState<_ShopTab> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(error ?? '${item.name} 구매 완료!'),
+        content: Text(error ?? '${item.displayName} 구매 완료!'),
         backgroundColor: error != null ? Colors.red[700] : Colors.green[700],
         duration: const Duration(seconds: 2),
       ),
@@ -268,7 +268,7 @@ class _ShopItemCard extends StatelessWidget {
           const SizedBox(height: 8),
           // 아이템 이름
           Text(
-            item.name,
+            item.displayName,
             style: const TextStyle(color: Colors.white, fontSize: 13),
           ),
           const SizedBox(height: 4),
@@ -478,18 +478,37 @@ class _OwnedItemCard extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            Center(
-              child: item.displayPath.isNotEmpty
-                  ? Image.asset(
-                      item.displayPath,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.none,
-                      errorBuilder: (context, e, stack) =>
-                          const Icon(Icons.image, color: Colors.white24, size: 32),
-                    )
-                  : const Icon(Icons.image, color: Colors.white24, size: 32),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: item.displayPath.isNotEmpty
+                          ? Image.asset(
+                              item.displayPath,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.none,
+                              errorBuilder: (context, e, stack) => const Icon(
+                                Icons.image,
+                                color: Colors.white24,
+                                size: 32,
+                              ),
+                            )
+                          : const Icon(Icons.image, color: Colors.white24, size: 32),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // 아이템 이름
+                  Text(
+                    item.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ],
+              ),
             ),
             if (isEquipped)
               Positioned(

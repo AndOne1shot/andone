@@ -22,6 +22,9 @@ class ItemModel {
   // 썸네일이 있으면 썸네일, 없으면 assetPath 반환
   String get displayPath => thumbnailPath.isNotEmpty ? thumbnailPath : assetPath;
 
+  // 화면에 보여줄 이름: description(한글 이름)이 있으면 사용, 비어 있으면 name 사용
+  String get displayName => description.isNotEmpty ? description : name;
+
   factory ItemModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     return ItemModel(
